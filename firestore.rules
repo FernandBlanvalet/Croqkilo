@@ -1,0 +1,655 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidEmailId(id) {
+      return id is string
+        && id.size() >= 5
+        && id.size() <= 160
+        && id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'blanvalet.fernand@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          (
+            request.auth.token.email is string &&
+            exists(/databases/$(database)/documents/organizers/$(request.auth.token.email.lower()))
+          )
+        )
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidWalk(data) {
+      return data.keys().hasAll([
+        'title', 'date', 'departureTime', 'category', 'distanceKm', 'level',
+        'village', 'meetingPoint', 'guideName', 'guidePhone', 'requiresGuideRegistration',
+        'notes', 'status', 'isPublished', 'maxParticipants', 'authorUid',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'date', 'departureTime', 'category', 'distanceKm', 'level',
+        'village', 'meetingPoint', 'guideName', 'guidePhone', 'requiresGuideRegistration',
+        'notes', 'status', 'isPublished', 'maxParticipants', 'authorUid',
+        'gpxFileName', 'gpxDistanceKm', 'gpxElevationGainM', 'gpxPointCount',
+        'createdAt', 'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+      && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      && data.departureTime is string && data.departureTime.size() == 5 && data.departureTime.matches('^[0-2][0-9]:[0-5][0-9]$')
+      && data.category in [
+        'soutenue_matin',
+        'moderee_matin',
+        'soutenue_aprem',
+        'moderee_aprem',
+        'godasses_joyeuses',
+        'balade_gens_heureux'
+      ]
+      && (data.distanceKm is int || data.distanceKm is float) && data.distanceKm >= 1 && data.distanceKm <= 40
+      && data.level in ['F', 'M', 'M+', 'D', 'D+']
+      && data.village is string && data.village.size() >= 2 && data.village.size() <= 80
+      && data.meetingPoint is string && data.meetingPoint.size() >= 3 && data.meetingPoint.size() <= 160
+      && data.guideName is string && data.guideName.size() >= 2 && data.guideName.size() <= 80
+      && data.guidePhone is string && data.guidePhone.size() <= 30 && data.guidePhone.matches('^[0-9 +./()\\-]*$')
+      && data.requiresGuideRegistration is bool
+      && data.notes is string && data.notes.size() <= 500
+      && data.status in ['scheduled', 'completed', 'cancelled']
+      && data.isPublished is bool
+      && (data.maxParticipants is int || data.maxParticipants is float) && data.maxParticipants >= 1 && data.maxParticipants <= 200
+      && isValidId(data.authorUid)
+      && (!('gpxFileName' in data) || (data.gpxFileName is string && data.gpxFileName.size() <= 120))
+      && (!('gpxDistanceKm' in data) || ((data.gpxDistanceKm is int || data.gpxDistanceKm is float) && data.gpxDistanceKm >= 0 && data.gpxDistanceKm <= 100))
+      && (!('gpxElevationGainM' in data) || ((data.gpxElevationGainM is int || data.gpxElevationGainM is float) && data.gpxElevationGainM >= 0 && data.gpxElevationGainM <= 10000))
+      && (!('gpxPointCount' in data) || ((data.gpxPointCount is int || data.gpxPointCount is float) && data.gpxPointCount >= 0 && data.gpxPointCount <= 50000))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWalkGpx(data) {
+      return data.keys().hasAll([
+        'walkId', 'fileName', 'gpxContent', 'pointCount', 'distanceKm',
+        'elevationGainM', 'uploadedByUid', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'walkId', 'fileName', 'gpxContent', 'pointCount', 'distanceKm',
+        'elevationGainM', 'uploadedByUid', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.walkId)
+      && data.fileName is string && data.fileName.size() >= 5 && data.fileName.size() <= 120
+      && data.gpxContent is string && data.gpxContent.size() >= 50 && data.gpxContent.size() <= 800000
+      && (data.pointCount is int || data.pointCount is float) && data.pointCount >= 1 && data.pointCount <= 50000
+      && (data.distanceKm is int || data.distanceKm is float) && data.distanceKm >= 0 && data.distanceKm <= 100
+      && (data.elevationGainM is int || data.elevationGainM is float) && data.elevationGainM >= 0 && data.elevationGainM <= 10000
+      && isValidId(data.uploadedByUid)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+        'walkId', 'userId', 'participantName', 'carpoolMode', 'carpoolHub',
+        'seatsOffered', 'cleanShoesConfirmed', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'walkId', 'userId', 'participantName', 'carpoolMode', 'carpoolHub',
+        'seatsOffered', 'cleanShoesConfirmed', 'status', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.walkId)
+      && isValidId(data.userId)
+      && data.participantName is string && data.participantName.size() >= 2 && data.participantName.size() <= 80
+      && data.carpoolMode in ['direct', 'driver', 'passenger']
+      && data.carpoolHub is string && data.carpoolHub.size() <= 120
+      && (data.seatsOffered is int || data.seatsOffered is float) && data.seatsOffered >= 0 && data.seatsOffered <= 8
+      && data.cleanShoesConfirmed is bool
+      && data.status in ['confirmed', 'cancelled']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCarpool(data) {
+      return data.keys().hasAll([
+        'walkId', 'driverUid', 'driverName', 'departureHub', 'departureTime',
+        'seatsTotal', 'isOpen', 'cleanShoesRequired', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'walkId', 'driverUid', 'driverName', 'departureHub', 'departureTime',
+        'seatsTotal', 'isOpen', 'cleanShoesRequired', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.walkId)
+      && isValidId(data.driverUid)
+      && data.driverName is string && data.driverName.size() >= 2 && data.driverName.size() <= 80
+      && data.departureHub is string && data.departureHub.size() >= 2 && data.departureHub.size() <= 120
+      && data.departureTime is string && data.departureTime.size() == 5 && data.departureTime.matches('^[0-2][0-9]:[0-5][0-9]$')
+      && (data.seatsTotal is int || data.seatsTotal is float) && data.seatsTotal >= 1 && data.seatsTotal <= 8
+      && data.isOpen is bool
+      && data.cleanShoesRequired is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCarpoolPassenger(data) {
+      return data.keys().hasAll([
+        'carpoolId', 'walkId', 'driverUid', 'userId', 'passengerName',
+        'cleanShoesConfirmed', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'carpoolId', 'walkId', 'driverUid', 'userId', 'passengerName',
+        'cleanShoesConfirmed', 'createdAt'
+      ])
+      && isValidId(data.carpoolId)
+      && isValidId(data.walkId)
+      && isValidId(data.driverUid)
+      && isValidId(data.userId)
+      && data.passengerName is string && data.passengerName.size() >= 2 && data.passengerName.size() <= 80
+      && data.cleanShoesConfirmed is bool
+      && data.cleanShoesConfirmed == true
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+        'title', 'body', 'kind', 'isPublished', 'authorUid', 'authorName', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'body', 'kind', 'isPublished', 'authorUid', 'authorName', 'createdAt', 'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+      && data.body is string && data.body.size() >= 5 && data.body.size() <= 1500
+      && data.kind in ['info', 'covoiturage', 'programme', 'meteo']
+      && data.isPublished is bool
+      && isValidId(data.authorUid)
+      && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPublicProfile(data) {
+      return data.keys().hasAll([
+        'userId', 'displayName', 'preferredCategory', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'userId', 'displayName', 'preferredCategory', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.userId)
+      && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+      && data.preferredCategory in [
+        'soutenue_matin',
+        'moderee_matin',
+        'soutenue_aprem',
+        'moderee_aprem',
+        'godasses_joyeuses',
+        'balade_gens_heureux'
+      ]
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll([
+        'userId', 'email', 'phone', 'emergencyContact', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'userId', 'email', 'phone', 'emergencyContact', 'updatedAt'
+      ])
+      && isValidId(data.userId)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.phone is string && data.phone.size() <= 30
+      && data.emergencyContact is string && data.emergencyContact.size() <= 120
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['grantedBy', 'createdAt'])
+      && data.keys().hasOnly(['grantedBy', 'createdAt'])
+      && isValidId(data.grantedBy)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidOrganizer(data) {
+      return data.keys().hasAll([
+        'email', 'displayName', 'roleLabel', 'addedByUid', 'addedByEmail', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'email', 'displayName', 'roleLabel', 'addedByUid', 'addedByEmail', 'createdAt'
+      ])
+      && isValidEmailId(data.email)
+      && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+      && data.roleLabel is string && data.roleLabel.size() >= 2 && data.roleLabel.size() <= 60
+      && isValidId(data.addedByUid)
+      && data.addedByEmail is string && data.addedByEmail.size() >= 5 && data.addedByEmail.size() <= 160
+      && data.createdAt is timestamp;
+    }
+
+    function isValidWalkProposal(data) {
+      return data.keys().hasAll([
+        'title', 'proposedDate', 'departureTime', 'category', 'distanceKm', 'level',
+        'village', 'meetingPoint', 'notes', 'proposerUid', 'proposerName',
+        'proposerEmail', 'proposerPhone', 'status', 'adminNote', 'publishedWalkId',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'proposedDate', 'departureTime', 'category', 'distanceKm', 'level',
+        'village', 'meetingPoint', 'notes', 'proposerUid', 'proposerName',
+        'proposerEmail', 'proposerPhone', 'status', 'adminNote', 'publishedWalkId',
+        'gpxFileName', 'gpxDistanceKm', 'gpxElevationGainM', 'gpxPointCount',
+        'createdAt', 'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+      && data.proposedDate is string && data.proposedDate.size() == 10 && data.proposedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      && data.departureTime is string && data.departureTime.size() == 5 && data.departureTime.matches('^[0-2][0-9]:[0-5][0-9]$')
+      && data.category in [
+        'soutenue_matin',
+        'moderee_matin',
+        'soutenue_aprem',
+        'moderee_aprem',
+        'godasses_joyeuses',
+        'balade_gens_heureux'
+      ]
+      && (data.distanceKm is int || data.distanceKm is float) && data.distanceKm >= 1 && data.distanceKm <= 40
+      && data.level in ['F', 'M', 'M+', 'D', 'D+']
+      && data.village is string && data.village.size() >= 2 && data.village.size() <= 80
+      && data.meetingPoint is string && data.meetingPoint.size() >= 3 && data.meetingPoint.size() <= 160
+      && data.notes is string && data.notes.size() <= 500
+      && isValidId(data.proposerUid)
+      && data.proposerName is string && data.proposerName.size() >= 2 && data.proposerName.size() <= 80
+      && data.proposerEmail is string && data.proposerEmail.size() >= 3 && data.proposerEmail.size() <= 160
+      && data.proposerPhone is string && data.proposerPhone.size() <= 30 && data.proposerPhone.matches('^[0-9 +./()\\-]*$')
+      && data.status in ['pending', 'approved', 'rejected']
+      && data.adminNote is string && data.adminNote.size() <= 300
+      && data.publishedWalkId is string && data.publishedWalkId.size() <= 128
+      && (!('gpxFileName' in data) || (data.gpxFileName is string && data.gpxFileName.size() <= 120))
+      && (!('gpxDistanceKm' in data) || ((data.gpxDistanceKm is int || data.gpxDistanceKm is float) && data.gpxDistanceKm >= 0 && data.gpxDistanceKm <= 100))
+      && (!('gpxElevationGainM' in data) || ((data.gpxElevationGainM is int || data.gpxElevationGainM is float) && data.gpxElevationGainM >= 0 && data.gpxElevationGainM <= 10000))
+      && (!('gpxPointCount' in data) || ((data.gpxPointCount is int || data.gpxPointCount is float) && data.gpxPointCount >= 0 && data.gpxPointCount <= 50000))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Walks (Public schedule without PII; admin-managed)
+    match /walks/{walkId} {
+      allow get: if isValidId(walkId) && (existing().isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true
+        || (isSignedIn() && resource.data.authorUid == request.auth.uid)
+        || isBootstrapAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(walkId)
+        && isValidWalk(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(walkId)
+        && isValidWalk(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'date', 'departureTime', 'category', 'distanceKm', 'level', 'elevationM',
+          'village', 'meetingPoint', 'guideName', 'guidePhone', 'requiresGuideRegistration',
+          'notes', 'status', 'isPublished', 'maxParticipants',
+          'gpxFileName', 'gpxDistanceKm', 'gpxElevationGainM', 'gpxPointCount',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(walkId) && isAdmin();
+    }
+
+    // 1b. Walk GPX Tracks (Public for published walks; admin-managed)
+    match /walkGpx/{walkId} {
+      allow get: if isValidId(walkId)
+        && exists(/databases/$(database)/documents/walks/$(walkId))
+        && (get(/databases/$(database)/documents/walks/$(walkId)).data.isPublished == true || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(walkId)
+        && isValidWalkGpx(incoming())
+        && incoming().walkId == walkId
+        && incoming().uploadedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/walks/$(walkId))
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(walkId)
+        && isValidWalkGpx(incoming())
+        && incoming().walkId == existing().walkId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().uploadedByUid == request.auth.uid
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fileName', 'gpxContent', 'pointCount', 'distanceKm',
+          'elevationGainM', 'uploadedByUid', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(walkId) && isAdmin();
+    }
+
+    // 1c. Member Walk Proposals (PII-scoped to proposer + club secretary/admins)
+    match /walkProposals/{proposalId} {
+      allow get: if isSignedIn() && isValidId(proposalId) && (existing().proposerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.proposerUid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(proposalId)
+        && isValidWalkProposal(incoming())
+        && incoming().proposerUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().publishedWalkId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(proposalId)
+        && isValidWalkProposal(incoming())
+        && incoming().proposerUid == existing().proposerUid
+        && incoming().proposerEmail == existing().proposerEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'adminNote', 'publishedWalkId', 'updatedAt'
+          ])) ||
+          (
+            existing().proposerUid == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'proposedDate', 'departureTime', 'category', 'distanceKm', 'level',
+              'village', 'meetingPoint', 'notes', 'proposerName', 'proposerPhone',
+              'gpxFileName', 'gpxDistanceKm', 'gpxElevationGainM', 'gpxPointCount',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(proposalId)
+        && ((existing().proposerUid == request.auth.uid && existing().status == 'pending') || isAdmin());
+    }
+
+    // 1d. Proposal GPX Tracks (Owner + Admins only)
+    match /walkProposalGpx/{proposalId} {
+      allow get: if isSignedIn()
+        && isValidId(proposalId)
+        && exists(/databases/$(database)/documents/walkProposals/$(proposalId))
+        && (get(/databases/$(database)/documents/walkProposals/$(proposalId)).data.proposerUid == request.auth.uid || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(proposalId)
+        && isValidWalkGpx(incoming())
+        && incoming().walkId == proposalId
+        && incoming().uploadedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/walkProposals/$(proposalId))
+        && get(/databases/$(database)/documents/walkProposals/$(proposalId)).data.proposerUid == request.auth.uid;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(proposalId)
+        && (
+          (
+            exists(/databases/$(database)/documents/walkProposals/$(proposalId))
+            && get(/databases/$(database)/documents/walkProposals/$(proposalId)).data.proposerUid == request.auth.uid
+            && get(/databases/$(database)/documents/walkProposals/$(proposalId)).data.status == 'pending'
+          ) || isAdmin()
+        );
+    }
+
+    // 2. Registrations (Owner + Admin scoped)
+    match /registrations/{registrationId} {
+      allow get: if isSignedIn() && isValidId(registrationId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrapAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(registrationId)
+        && isValidRegistration(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/walks/$(incoming().walkId));
+
+      allow update: if isVerifiedUser()
+        && isValidId(registrationId)
+        && isValidRegistration(incoming())
+        && incoming().userId == existing().userId
+        && incoming().walkId == existing().walkId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'participantName', 'carpoolMode', 'carpoolHub', 'seatsOffered',
+            'cleanShoesConfirmed', 'status', 'updatedAt'
+          ])) ||
+          (
+            existing().userId == request.auth.uid
+            && existing().status != 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'participantName', 'carpoolMode', 'carpoolHub', 'seatsOffered',
+              'cleanShoesConfirmed', 'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(registrationId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 3. Carpools & Passengers (Master Gate enforced)
+    match /carpools/{carpoolId} {
+      allow get: if isSignedIn() && isValidId(carpoolId) && (existing().isOpen == true || existing().driverUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isOpen == true || resource.data.driverUid == request.auth.uid || isBootstrapAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(carpoolId)
+        && isValidCarpool(incoming())
+        && incoming().driverUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/walks/$(incoming().walkId));
+
+      allow update: if isVerifiedUser()
+        && isValidId(carpoolId)
+        && isValidCarpool(incoming())
+        && incoming().driverUid == existing().driverUid
+        && incoming().walkId == existing().walkId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().driverUid == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'departureHub', 'departureTime', 'seatsTotal', 'isOpen', 'cleanShoesRequired', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(carpoolId) && (existing().driverUid == request.auth.uid || isAdmin());
+
+      match /passengers/{passengerId} {
+        allow get: if isSignedIn() && isValidId(carpoolId) && isValidId(passengerId) && (existing().userId == request.auth.uid || existing().driverUid == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverUid == request.auth.uid || isBootstrapAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(carpoolId)
+          && isValidId(passengerId)
+          && passengerId == request.auth.uid
+          && isValidCarpoolPassenger(incoming())
+          && incoming().carpoolId == carpoolId
+          && incoming().userId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/carpools/$(carpoolId))
+          && get(/databases/$(database)/documents/carpools/$(carpoolId)).data.isOpen == true
+          && get(/databases/$(database)/documents/carpools/$(carpoolId)).data.driverUid == incoming().driverUid
+          && get(/databases/$(database)/documents/carpools/$(carpoolId)).data.walkId == incoming().walkId;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(carpoolId)
+          && isValidId(passengerId)
+          && (existing().userId == request.auth.uid || existing().driverUid == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 4. Club Announcements
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isBootstrapAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'body', 'kind', 'isPublished', 'authorName', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(announcementId) && isAdmin();
+    }
+
+    // 5. Users (Split Collection PII Isolation)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrapAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublicProfile(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublicProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'preferredCategory', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isAdmin();
+
+      match /private/info {
+        allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivateInfo(incoming())
+          && incoming().userId == existing().userId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'phone', 'emergencyContact', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 6. Admin Markers (Strict Admin-Only)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isBootstrapAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(adminId)
+        && isValidAdminMarker(incoming())
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(adminId) && isAdmin();
+    }
+
+    // 7. Email-Authorized Organizers (PII-protected; Admin + Self-check)
+    match /organizers/{organizerEmail} {
+      allow get: if isVerifiedUser()
+        && isValidEmailId(organizerEmail)
+        && (
+          (request.auth.token.email is string && request.auth.token.email.lower() == organizerEmail) ||
+          isAdmin()
+        );
+
+      allow list: if isBootstrapAdmin()
+        || (
+          isVerifiedUser() && (
+            (request.auth.token.email is string && resource.data.email == request.auth.token.email.lower()) ||
+            resource.data.addedByUid == request.auth.uid
+          )
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidEmailId(organizerEmail)
+        && isValidOrganizer(incoming())
+        && incoming().email == organizerEmail
+        && incoming().addedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidEmailId(organizerEmail)
+        && isAdmin()
+        && organizerEmail != 'blanvalet.fernand@gmail.com';
+    }
+  }
+}

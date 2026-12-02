@@ -1,0 +1,6 @@
+{
+  "name": "Croq'Kilo Bastogne — Gestion des Marches Locales",
+  "description": "Portail et outil de gestion des marches locales du club Croq'Kilo à Bastogne : calendrier du mardi, allures, inscriptions et covoiturage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,754 @@
+{
+  "entities": {
+    "Walk": {
+      "title": "Walk",
+      "description": "Local walking event organized by Croq'Kilo Bastogne",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Title of the walk"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Walk date in YYYY-MM-DD format"
+        },
+        "departureTime": {
+          "type": "string",
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$",
+          "minLength": 5,
+          "maxLength": 5,
+          "description": "Departure time HH:MM"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "soutenue_matin",
+            "moderee_matin",
+            "soutenue_aprem",
+            "moderee_aprem",
+            "godasses_joyeuses",
+            "balade_gens_heureux"
+          ],
+          "description": "Official Croq'Kilo walk pace and distance category"
+        },
+        "distanceKm": {
+          "type": "number",
+          "description": "Planned distance in kilometers (1 to 40)"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["F", "M", "M+", "D", "D+"],
+          "description": "Walk difficulty level (F facile, M, M+, D, D+)"
+        },
+        "village": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Village or locality around Bastogne"
+        },
+        "meetingPoint": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Precise departure address or carpool meeting point"
+        },
+        "guideName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Name of the walk leader / guide"
+        },
+        "guidePhone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "pattern": "^[0-9 +./()\\-]*$",
+          "description": "Optional GSM/phone number of the walk guide"
+        },
+        "requiresGuideRegistration": {
+          "type": "boolean",
+          "description": "True when prior registration with the guide is mandatory (3rd and 5th Tuesdays)"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Practical trail notes or terrain warnings"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "completed", "cancelled"],
+          "description": "Lifecycle state of the walk"
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether the walk is visible on the public club calendar"
+        },
+        "maxParticipants": {
+          "type": "number",
+          "description": "Maximum allowed participants"
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin/organizer who created the walk"
+        },
+        "gpxFileName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Optional GPX filename attached to the walk"
+        },
+        "gpxDistanceKm": {
+          "type": "number",
+          "description": "Optional GPX-computed track distance in km"
+        },
+        "gpxElevationGainM": {
+          "type": "number",
+          "description": "Optional GPX-computed positive elevation gain in meters"
+        },
+        "gpxPointCount": {
+          "type": "number",
+          "description": "Optional GPX trackpoint count"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "date",
+        "departureTime",
+        "category",
+        "distanceKm",
+        "level",
+        "village",
+        "meetingPoint",
+        "guideName",
+        "guidePhone",
+        "requiresGuideRegistration",
+        "notes",
+        "status",
+        "isPublished",
+        "maxParticipants",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Member registration and carpool commitment for a specific walk",
+      "type": "object",
+      "properties": {
+        "walkId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "participantName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "carpoolMode": {
+          "type": "string",
+          "enum": ["direct", "driver", "passenger"]
+        },
+        "carpoolHub": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "seatsOffered": {
+          "type": "number"
+        },
+        "cleanShoesConfirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "walkId",
+        "userId",
+        "participantName",
+        "carpoolMode",
+        "carpoolHub",
+        "seatsOffered",
+        "cleanShoesConfirmed",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Carpool": {
+      "title": "Carpool",
+      "description": "Public club carpool ride offer linked to a scheduled walk",
+      "type": "object",
+      "properties": {
+        "walkId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "driverUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "departureHub": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "departureTime": {
+          "type": "string",
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$",
+          "minLength": 5,
+          "maxLength": 5
+        },
+        "seatsTotal": {
+          "type": "number"
+        },
+        "isOpen": {
+          "type": "boolean"
+        },
+        "cleanShoesRequired": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "walkId",
+        "driverUid",
+        "driverName",
+        "departureHub",
+        "departureTime",
+        "seatsTotal",
+        "isOpen",
+        "cleanShoesRequired",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CarpoolPassenger": {
+      "title": "CarpoolPassenger",
+      "description": "Passenger seat reservation inside a driver's carpool",
+      "type": "object",
+      "properties": {
+        "carpoolId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "walkId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "driverUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "passengerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "cleanShoesConfirmed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "carpoolId",
+        "walkId",
+        "driverUid",
+        "userId",
+        "passengerName",
+        "cleanShoesConfirmed",
+        "createdAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Club notice, weather update, or seasonal bulletin",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "body": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["info", "covoiturage", "programme", "meteo"]
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "body",
+        "kind",
+        "isPublished",
+        "authorUid",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Non-PII club member profile",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "preferredCategory": {
+          "type": "string",
+          "enum": [
+            "soutenue_matin",
+            "moderee_matin",
+            "soutenue_aprem",
+            "moderee_aprem",
+            "godasses_joyeuses",
+            "balade_gens_heureux"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "displayName", "preferredCategory", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII for club member contact & emergency details",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "emergencyContact": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "email", "phone", "emergencyContact", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-managed club administrator role document",
+      "type": "object",
+      "properties": {
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["grantedBy", "createdAt"]
+    },
+    "Organizer": {
+      "title": "Organizer",
+      "description": "Authorized walk organizer / club administrator identified by verified Google email",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "roleLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "addedByUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "addedByEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "displayName", "roleLabel", "addedByUid", "addedByEmail", "createdAt"]
+    },
+    "WalkGpx": {
+      "title": "WalkGpx",
+      "description": "GPX route file payload and metrics linked to a walk",
+      "type": "object",
+      "properties": {
+        "walkId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "gpxContent": {
+          "type": "string",
+          "minLength": 50,
+          "maxLength": 800000
+        },
+        "pointCount": {
+          "type": "number"
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "elevationGainM": {
+          "type": "number"
+        },
+        "uploadedByUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "walkId",
+        "fileName",
+        "gpxContent",
+        "pointCount",
+        "distanceKm",
+        "elevationGainM",
+        "uploadedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WalkProposal": {
+      "title": "WalkProposal",
+      "description": "Member-submitted walk proposal awaiting secretary/admin review",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "proposedDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "departureTime": {
+          "type": "string",
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$",
+          "minLength": 5,
+          "maxLength": 5
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "soutenue_matin",
+            "moderee_matin",
+            "soutenue_aprem",
+            "moderee_aprem",
+            "godasses_joyeuses",
+            "balade_gens_heureux"
+          ]
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["F", "M", "M+", "D", "D+"]
+        },
+        "village": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "meetingPoint": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "proposerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "proposerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "proposerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "proposerPhone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "pattern": "^[0-9 +./()\\-]*$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "publishedWalkId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "gpxFileName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "gpxDistanceKm": {
+          "type": "number"
+        },
+        "gpxElevationGainM": {
+          "type": "number"
+        },
+        "gpxPointCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "proposedDate",
+        "departureTime",
+        "category",
+        "distanceKm",
+        "level",
+        "village",
+        "meetingPoint",
+        "notes",
+        "proposerUid",
+        "proposerName",
+        "proposerEmail",
+        "proposerPhone",
+        "status",
+        "adminNote",
+        "publishedWalkId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/walks/{walkId}": {
+      "schema": { "$ref": "#/entities/Walk" },
+      "description": "Scheduled local walks for Croq'Kilo Bastogne"
+    },
+    "/walkGpx/{walkId}": {
+      "schema": { "$ref": "#/entities/WalkGpx" },
+      "description": "Optional GPX track payload for a walk"
+    },
+    "/walkProposals/{proposalId}": {
+      "schema": { "$ref": "#/entities/WalkProposal" },
+      "description": "Member-submitted walk proposals for secretary review"
+    },
+    "/walkProposalGpx/{proposalId}": {
+      "schema": { "$ref": "#/entities/WalkGpx" },
+      "description": "Optional GPX track payload attached to a walk proposal"
+    },
+    "/registrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "Member walk registrations"
+    },
+    "/carpools/{carpoolId}": {
+      "schema": { "$ref": "#/entities/Carpool" },
+      "description": "Member carpool ride offers"
+    },
+    "/carpools/{carpoolId}/passengers/{passengerId}": {
+      "schema": { "$ref": "#/entities/CarpoolPassenger" },
+      "description": "Passenger seat reservations inside a carpool"
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Club bulletins and weather/schedule notices"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Non-PII member preferences"
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "PII-isolated private contact details"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Admin authorization markers"
+    },
+    "/organizers/{organizerEmail}": {
+      "schema": { "$ref": "#/entities/Organizer" },
+      "description": "Email-authorized club organizers who can manage walks and announcements"
+    }
+  }
+}
